@@ -1,0 +1,10 @@
+node_modules/
+dist-release/
+dist-release-admin/
+src/renderer/dist/
+/license-generator/
+/边镇安居_帕里镇_备份.json
+/帕里镇.jpeg
+/house/
+.DS_Store
+*.log

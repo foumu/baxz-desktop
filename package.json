@@ -1,0 +1,90 @@
+{
+  "name": "baxz-desktop",
+  "version": "1.3.12",
+  "description": "边镇安居 · 居民与房屋实景信息管理系统（单机桌面版）",
+  "main": "src/main/main.js",
+  "author": "BAXZ",
+  "license": "UNLICENSED",
+  "private": true,
+  "browserslist": [
+    "Chrome >= 120"
+  ],
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/renderer/styles.css -o ./src/renderer/dist/tailwind.css --minify",
+    "start": "npm run build:css && electron .",
+    "test": "node --test tests/core.test.js",
+    "bump:patch": "node scripts/bump-version.js",
+    "build:win": "npm run bump:patch && npm run build:css && electron-builder --win --x64",
+    "build:win-dir": "npm run bump:patch && npm run build:css && electron-builder --win --x64 --dir",
+    "keygen": "node license-generator/src/keygen.js",
+    "gen-tool": "electron license-generator/src/main.js",
+    "gen-cli": "node license-generator/src/cli.js"
+  },
+  "devDependencies": {
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
+    "tailwindcss": "^3.4.17"
+  },
+  "build": {
+    "appId": "com.baxz.bianzhenanju",
+    "productName": "边镇安居",
+    "executableName": "baxz",
+    "copyright": "Copyright © 2026 边镇安居",
+    "directories": {
+      "output": "dist-release"
+    },
+    "files": [
+      "src/main/**/*",
+      "src/renderer/index.html",
+      "src/renderer/dist/tailwind.css",
+      "src/renderer/assets/**/*",
+      "package.json",
+      "!license-generator/**",
+      "!prototype.html",
+      "!tests/**"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "zh-CN",
+      "zh_CN"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "${productName}_${version}_win-x64_便携版.${ext}"
+    },
+    "nsis": {
+      "artifactName": "${productName}_${version}_win-x64_安装包.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "边镇安居",
+      "language": "2052",
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "displayLanguageSelector": false,
+      "include": "build/installer.nsh"
+    }
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  }
+}

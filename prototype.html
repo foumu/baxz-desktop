@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>边镇安居 · 居民与房屋实景信息管理系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Microsoft YaHei"', '"Inter"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ECFEFF',
+              100: '#CFFAFE',
+              200: '#A5F3FC',
+              500: '#06B6D4',
+              600: '#0891B2',
+              700: '#0E7490',
+            },
+            tealaccent: '#0D9488',
+          },
+          boxShadow: {
+            topbar: '0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03)',
+            glass: '0 8px 30px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05)',
+            'glass-lg': '0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06)',
+            marker: '0 4px 12px rgba(15, 23, 42, 0.22), 0 1px 3px rgba(15, 23, 42, 0.12)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      user-select: none;
+    }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+    }
+
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.65);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes pulseRing {
+      0% {
+        transform: translate(-50%, -50%) scale(0.8);
+        opacity: 0.8;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2.5);
+        opacity: 0;
+      }
+    }
+
+    .marker-pulse {
+      animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    .calibration-cursor {
+      cursor: crosshair !important;
+    }
+
+    .panel-transition {
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+    }
+
+    @keyframes toastIn {
+      from { transform: translate(-50%, -12px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-animate {
+      animation: toastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased text-slate-900 flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- ==================== 1. TOP NAVIGATION BAR (FIXED 60px) ==================== -->
+  <header class="h-[60px] shrink-0 bg-white border-b border-slate-200 shadow-topbar px-4 lg:px-5 flex items-center justify-between gap-4 z-40 relative">
+    <!-- Left: Logo + System Title + Live Stats Pill -->
+    <div class="flex items-center gap-3.5 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Geometric SVG Logo (Pin + Roof Eaves) -->
+        <div id="brandLogoBox" class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-tealaccent flex items-center justify-center text-white shadow-sm shrink-0 overflow-hidden">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5"></path>
+            <path d="M5.5 9.5V17a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.5"></path>
+            <circle cx="12" cy="13.5" r="2.2"></circle>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="brandTitle" class="text-[16px] font-bold text-slate-900 leading-none truncate">边镇安居</h1>
+            <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-brand-50 text-brand-700 border border-brand-200/70">单机版</span>
+          </div>
+          <p class="text-[11px] text-slate-500 truncate mt-1">居民与房屋实景信息管理系统</p>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="hidden md:block h-6 w-px bg-slate-200"></div>
+
+      <!-- Lightweight Data Overview Pill -->
+      <div class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
+        <span class="w-2 h-2 rounded-full bg-tealaccent"></span>
+        <span id="townNameLabel" class="font-semibold text-slate-800">帕里镇</span>
+        <span class="text-slate-300">·</span>
+        <span id="liveStatsText" class="font-medium text-slate-600">共 11 户 · 在册 43 人</span>
+      </div>
+    </div>
+
+    <!-- Right: Action Menu Buttons -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Point Calibration Toggle Pill -->
+      <button id="topCalibrateBtn" onclick="toggleTopCalibration()"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-brand-500/50 hover:text-brand-700 transition">
+        <svg class="w-4 h-4 text-tealaccent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+        </svg>
+        <span id="topCalibrateLabel">点位标定</span>
+      </button>
+
+      <!-- Import Data -->
+      <button onclick="openImportModal()"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent hover:border-slate-200/80 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <span class="hidden sm:inline">导入数据</span>
+      </button>
+
+      <!-- System Settings -->
+      <button onclick="openSettingsModal('basic')"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent hover:border-slate-200/80 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span class="hidden sm:inline">系统配置</span>
+      </button>
+
+      <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+      <!-- Lock Screen -->
+      <button onclick="lockScreen()"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 bg-slate-100/80 hover:bg-rose-50 hover:text-rose-600 border border-slate-200/70 hover:border-rose-200 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span class="hidden sm:inline">锁屏</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 2. BOTTOM MAIN WORKSPACE (calc(100vh - 60px)) ==================== -->
+  <main class="relative flex-1 w-full h-[calc(100vh-60px)] overflow-hidden bg-[#a89d8e]">
+
+    <!-- Interactive Real-World Map Viewport -->
+    <div id="mapViewport" class="absolute inset-0 w-full h-full overflow-hidden cursor-grab active:cursor-grabbing">
+      <div id="mapWorld" class="relative origin-top-left will-change-transform" style="width: 1400px; height: 2100px;">
+        <!-- User Attached Background Image: 帕里镇.jpg -->
+        <img id="mapBaseImg" src="帕里镇.jpg" alt="帕里镇实景地图"
+          class="block w-full h-full object-cover pointer-events-none select-none"
+          onload="onMapImageLoad(this)"
+          onerror="onMapImageError()" />
+        <!-- Fallback Stylized Canvas (Only shown if 帕里镇.jpg fails to load) -->
+        <canvas id="fallbackMapCanvas" width="1400" height="2100" class="hidden absolute inset-0 w-full h-full pointer-events-none"></canvas>
+        <!-- Household Markers Layer -->
+        <div id="markersLayer" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </div>
+
+    <!-- Calibration Mode Top Banner (Inside Workspace) -->
+    <div id="calibrationBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-30">
+      <div class="flex items-center gap-3 px-4 py-2.5 rounded-full bg-brand-700/95 text-white shadow-glass-lg backdrop-blur-md border border-brand-500/40">
+        <span class="relative flex h-2.5 w-2.5">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-200 opacity-80"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+        </span>
+        <span id="calibrationText" class="text-xs sm:text-sm font-medium tracking-wide">标定模式：请在地图上点击新房屋位置</span>
+        <div class="h-4 w-px bg-white/25"></div>
+        <button onclick="exitCalibrationMode()" class="text-xs font-medium text-brand-100 hover:text-white px-2 py-0.5 rounded-full hover:bg-white/15 transition">
+          取消 (ESC)
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== LEFT HOUSEHOLD ARCHIVE PANEL (320px) ==================== -->
+    <aside id="leftPanel" class="absolute top-3 left-3 bottom-3 w-[320px] max-w-[calc(100vw-1.5rem)] z-20 flex flex-col glass-panel rounded-2xl shadow-glass panel-transition">
+      <!-- Collapse Toggle Handle -->
+      <button id="toggleLeftBtn" onclick="toggleLeftPanel()" title="收起/展开房屋档案"
+        class="absolute -right-3.5 top-1/2 -translate-y-1/2 w-7 h-12 rounded-r-xl glass-pill shadow-md flex items-center justify-center text-slate-500 hover:text-brand-600 transition z-10">
+        <svg id="leftToggleIcon" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+
+      <!-- Header: Title + Add Button -->
+      <div class="px-4 pt-4 pb-3 border-b border-slate-200/80">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-[15px] font-bold text-slate-900">房屋档案</h2>
+            <p id="filteredCountLabel" class="text-[11px] text-slate-500 mt-0.5">显示 11 户记录</p>
+          </div>
+          <button onclick="openHouseModal('add')"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-medium shadow-sm transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            新增
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative mt-3">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="searchInput" type="text" placeholder="姓名、身份证号、户号或标签..."
+            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50/90 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600 transition" />
+          <button id="clearSearchBtn" onclick="clearAllFilters()" title="清除筛选"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Tag Filter Chips -->
+        <div class="mt-2.5 flex items-center gap-1.5">
+          <div id="tagFilterBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+          <button id="resetFilterChip" onclick="clearAllFilters()" class="hidden shrink-0 text-[11px] font-medium text-brand-600 hover:text-brand-700 px-1.5 py-1">清除</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Household List -->
+      <div id="householdList" class="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-1.5"></div>
+    </aside>
+
+    <!-- ==================== RIGHT HOUSEHOLD DETAIL DRAWER (360px) ==================== -->
+    <aside id="rightDrawer" class="absolute top-3 right-3 bottom-3 w-[360px] max-w-[calc(100vw-1.5rem)] z-20 flex flex-col glass-panel rounded-2xl shadow-glass-lg panel-transition translate-x-[400px] opacity-0 pointer-events-none">
+      <div id="rightDrawerContent" class="flex flex-col h-full overflow-hidden"></div>
+    </aside>
+
+    <!-- ==================== BOTTOM FLOATING MAP TOOLBAR ==================== -->
+    <div id="mapToolbar" class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 py-1.5 rounded-2xl glass-pill shadow-glass">
+      <button onclick="zoomMap(0.84)" title="缩小" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      </button>
+      <span id="zoomPercentLabel" class="w-12 text-center text-xs font-mono font-semibold text-slate-700">100%</span>
+      <button onclick="zoomMap(1.18)" title="放大" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      </button>
+      <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+      <button onclick="resetMapView()" title="重置视角" class="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span class="hidden sm:inline">重置</span>
+      </button>
+      <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+      <button id="toggleLabelsBtn" onclick="toggleMarkerLabels()" title="切换点位标签显示"
+        class="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-medium bg-brand-50 text-brand-700 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <span class="hidden sm:inline">标签</span>
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ==================== SYSTEM CONFIGURATION MODAL (SPLIT-PANE) ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div class="w-full max-w-3xl h-[540px] max-h-[90vh] bg-white rounded-2xl shadow-glass-lg border border-slate-200/90 flex overflow-hidden">
+      <div class="w-48 bg-slate-50 border-r border-slate-200/80 p-3 flex flex-col justify-between shrink-0">
+        <div>
+          <div class="px-2.5 py-2 mb-2">
+            <h2 class="text-sm font-bold text-slate-900">系统配置</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">本地参数与数据管理</p>
+          </div>
+          <nav id="settingsNav" class="space-y-1"></nav>
+        </div>
+        <div class="px-2.5 py-2 text-[11px] text-slate-400">边镇安居 v1.0.3</div>
+      </div>
+
+      <div class="flex-1 flex flex-col min-w-0 bg-white">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <h3 id="settingsPaneTitle" class="text-base font-semibold text-slate-900">基本信息管理</h3>
+          <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="settingsPaneBody" class="flex-1 overflow-y-auto thin-scroll p-6"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADD / EDIT HOUSEHOLD MODAL ==================== -->
+  <div id="houseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div class="w-full max-w-2xl max-h-[90vh] bg-white rounded-2xl shadow-glass-lg border border-slate-200/90 flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+        <h3 id="houseModalTitle" class="text-base font-semibold text-slate-900">新增房屋档案</h3>
+        <button onclick="closeHouseModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="houseModalBody" class="flex-1 overflow-y-auto thin-scroll p-6 space-y-5"></div>
+      <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
+        <button onclick="closeHouseModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition">取消</button>
+        <button onclick="saveHouseForm()" class="px-5 py-2 rounded-xl text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition">保存档案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMPORT DATA MODAL ==================== -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-glass-lg border border-slate-200/90 overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-semibold text-slate-900">导入房屋与居民数据</h3>
+        <button onclick="closeImportModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-6">
+        <label for="importJsonFile" class="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-slate-200 hover:border-brand-600 rounded-2xl bg-slate-50/70 hover:bg-brand-50/30 cursor-pointer transition">
+          <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-2.5">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <p class="text-sm font-medium text-slate-700">点击或拖拽 JSON 备份文件导入</p>
+          <p class="text-xs text-slate-400 mt-1">支持本系统导出的 .json 数据包</p>
+          <input id="importJsonFile" type="file" accept=".json" class="hidden" onchange="handleImportJson(event)" />
+        </label>
+        <div class="mt-4 flex items-center justify-between text-xs text-slate-500 bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+          <span>需要数据格式参考？</span>
+          <button onclick="exportBackupJson()" class="text-brand-600 font-medium hover:underline">导出当前数据</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DELETE CONFIRM MODAL ==================== -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-glass-lg border border-slate-200/90 p-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">确认删除此房屋档案？</h3>
+          <p id="deleteConfirmDesc" class="text-sm text-slate-500 mt-1">删除后将同时移除该户的地图标点及家庭成员记录，此操作不可撤销。</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button onclick="closeDeleteModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">取消</button>
+        <button onclick="confirmDeleteHouse()" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOCK SCREEN OVERLAY ==================== -->
+  <div id="lockScreenOverlay" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xl">
+    <div class="w-full max-w-sm bg-white/95 backdrop-blur-md rounded-3xl shadow-glass-lg border border-white/60 p-7 text-center">
+      <div id="lockClock" class="text-3xl font-bold tracking-tight text-slate-800 font-mono mb-1">00:00</div>
+      <div id="lockDate" class="text-xs text-slate-400 mb-5">2026年12月1日</div>
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-brand-600 to-tealaccent text-white flex items-center justify-center shadow-md mb-3">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h2 id="lockBrandTitle" class="text-base font-bold text-slate-900">边镇安居</h2>
+      <p class="text-xs text-slate-500 mt-0.5">请输入本地锁屏密码解锁</p>
+      <div class="mt-5">
+        <input id="lockPasswordInput" type="password" placeholder="输入密码 (默认 123456)"
+          onkeydown="if(event.key==='Enter') unlockScreen()"
+          class="w-full px-4 py-2.5 text-center text-sm tracking-widest bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 transition" />
+        <p id="lockErrorMsg" class="hidden text-xs text-rose-600 mt-2">密码错误，请重试（默认：123456）</p>
+      </div>
+      <button onclick="unlockScreen()" class="mt-4 w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm transition">
+        解锁进入系统
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastContainer" class="fixed top-[72px] left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & REALISTIC PALI TOWN DATA (Coordinates aligned to 帕里镇.jpg)
+    // =========================================================================
+    const TAG_COLOR_MAP = {
+      cyan:   { badge: 'bg-cyan-50 text-cyan-700 border-cyan-200/80', dot: '#0891B2', label: '青蓝' },
+      indigo: { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200/80', dot: '#4F46E5', label: '靛蓝' },
+      amber:  { badge: 'bg-amber-50 text-amber-700 border-amber-200/80', dot: '#D97706', label: '琥珀' },
+      rose:   { badge: 'bg-rose-50 text-rose-700 border-rose-200/80', dot: '#E11D48', label: '玫红' },
+      teal:   { badge: 'bg-teal-50 text-teal-700 border-teal-200/80', dot: '#0D9488', label: '青绿' },
+      slate:  { badge: 'bg-slate-100 text-slate-600 border-slate-200/80', dot: '#64748B', label: '石板灰' },
+    };
+
+    const appState = {
+      systemName: '边镇安居',
+      townName: '帕里镇',
+      lockPassword: '123456',
+      lastBackupTime: '2026-11-30 18:20',
+      showMarkerLabels: true,
+      tags: [
+        { name: '党员', color: 'cyan' },
+        { name: '护边员', color: 'teal' },
+        { name: '退役军人', color: 'indigo' },
+        { name: '重点走访', color: 'amber' },
+        { name: '五保户', color: 'amber' },
+        { name: '残疾', color: 'rose' },
+        { name: '失独', color: 'rose' },
+        { name: '群众', color: 'slate' },
+        { name: '在校学生', color: 'slate' },
+      ],
+      // Coordinates distributed across the core building cluster of 帕里镇.jpg (x: 28%-75%, y: 22%-78%)
+      households: [
+        {
+          id: 'PZ-001', owner: '次仁卓玛', group: '一组', x: 35.5, y: 27.5, photoUrl: null,
+          tags: ['党员', '护边员'],
+          members: [
+            { name: '次仁卓玛', relation: '本人', idCard: '542300198004120011', tag: '党员' },
+            { name: '多布杰', relation: '配偶', idCard: '542300197909230012', tag: '护边员' },
+            { name: '格桑旺姆', relation: '女儿', idCard: '542300200506150013', tag: '在校学生' },
+            { name: '次仁顿珠', relation: '儿子', idCard: '542300200811020014', tag: '在校学生' }
+          ]
+        },
+        {
+          id: 'PZ-002', owner: '扎西顿珠', group: '一组', x: 46.2, y: 36.8, photoUrl: null,
+          tags: ['退役军人'],
+          members: [
+            { name: '扎西顿珠', relation: '本人', idCard: '542300198507180021', tag: '退役军人' },
+            { name: '白玛曲珍', relation: '配偶', idCard: '542300198703090022', tag: '群众' },
+            { name: '丹增罗布', relation: '儿子', idCard: '542300201309100023', tag: '在校学生' }
+          ]
+        },
+        {
+          id: 'PZ-003', owner: '边巴次仁', group: '二组', x: 63.5, y: 29.0, photoUrl: null,
+          tags: ['重点走访'],
+          members: [
+            { name: '边巴次仁', relation: '本人', idCard: '542300197211040031', tag: '重点走访' },
+            { name: '拉巴卓玛', relation: '配偶', idCard: '542300197405190032', tag: '群众' },
+            { name: '强巴次仁', relation: '儿子', idCard: '542300199908110033', tag: '群众' },
+            { name: '卓嘎拉姆', relation: '儿媳', idCard: '542300200001250034', tag: '群众' },
+            { name: '小次仁', relation: '孙子', idCard: '542300202204030035', tag: '群众' }
+          ]
+        },
+        {
+          id: 'PZ-004', owner: '德吉卓嘎', group: '二组', x: 71.8, y: 39.2, photoUrl: null,
+          tags: ['五保户'],
+          members: [
+            { name: '德吉卓嘎', relation: '本人', idCard: '542300195502140041', tag: '五保户' },
+            { name: '尼玛顿珠', relation: '弟弟', idCard: '542300195809300042', tag: '五保户' }
+          ]
+        },
+        {
+          id: 'PZ-005', owner: '普布次仁', group: '三组', x: 37.8, y: 49.5, photoUrl: null,
+          tags: ['党员'],
+          members: [
+            { name: '普布次仁', relation: '本人', idCard: '542300198206200051', tag: '党员' },
+            { name: '桑姆', relation: '配偶', idCard: '542300198410120052', tag: '群众' },
+            { name: '洛桑旺堆', relation: '儿子', idCard: '542300200703280053', tag: '在校学生' },
+            { name: '曲珍', relation: '女儿', idCard: '542300201107190054', tag: '在校学生' }
+          ]
+        },
+        {
+          id: 'PZ-006', owner: '央金拉姆', group: '三组', x: 44.5, y: 55.0, photoUrl: null,
+          tags: ['残疾'],
+          members: [
+            { name: '央金拉姆', relation: '本人', idCard: '542300197805120016', tag: '残疾' },
+            { name: '扎西平措', relation: '配偶', idCard: '542300197608210017', tag: '群众' },
+            { name: '丹增旺姆', relation: '女儿', idCard: '542300200603140018', tag: '在校学生' },
+            { name: '洛桑次仁', relation: '儿子', idCard: '542300200911050019', tag: '在校学生' },
+            { name: '央金卓嘎', relation: '母亲', idCard: '542300195202190020', tag: '群众' }
+          ]
+        },
+        {
+          id: 'PZ-007', owner: '格桑次仁', group: '三组', x: 60.2, y: 46.5, photoUrl: null,
+          tags: ['护边员'],
+          members: [
+            { name: '格桑次仁', relation: '本人', idCard: '542300198801150071', tag: '护边员' },
+            { name: '达瓦曲珍', relation: '配偶', idCard: '542300199004220072', tag: '群众' },
+            { name: '次仁拉姆', relation: '女儿', idCard: '542300201608090073', tag: '在校学生' }
+          ]
+        },
+        {
+          id: 'PZ-008', owner: '白玛央宗', group: '四组', x: 31.2, y: 65.5, photoUrl: null,
+          tags: ['失独'],
+          members: [
+            { name: '白玛央宗', relation: '本人', idCard: '542300196012030081', tag: '失独' },
+            { name: '贡觉顿珠', relation: '配偶', idCard: '542300195905170082', tag: '群众' },
+            { name: '平措', relation: '侄子', idCard: '542300199407280083', tag: '群众' },
+            { name: '拉姆', relation: '侄媳', idCard: '542300199611140084', tag: '群众' }
+          ]
+        },
+        {
+          id: 'PZ-009', owner: '罗布顿珠', group: '四组', x: 67.4, y: 58.0, photoUrl: null,
+          tags: ['党员'],
+          members: [
+            { name: '罗布顿珠', relation: '本人', idCard: '542300197503110091', tag: '党员' },
+            { name: '索朗曲珍', relation: '配偶', idCard: '542300197709080092', tag: '群众' },
+            { name: '次仁平措', relation: '儿子', idCard: '542300200105190093', tag: '群众' },
+            { name: '德吉拉姆', relation: '女儿', idCard: '542300200412010094', tag: '在校学生' },
+            { name: '多吉', relation: '父亲', idCard: '542300194902260095', tag: '群众' },
+            { name: '卓玛', relation: '母亲', idCard: '542300195108150096', tag: '群众' }
+          ]
+        },
+        {
+          id: 'PZ-010', owner: '达娃卓玛', group: '四组', x: 40.5, y: 71.2, photoUrl: null,
+          tags: ['残疾'],
+          members: [
+            { name: '达娃卓玛', relation: '本人', idCard: '542300198310290101', tag: '残疾' },
+            { name: '扎西次仁', relation: '配偶', idCard: '542300198104050102', tag: '群众' }
+          ]
+        },
+        {
+          id: 'PZ-011', owner: '多吉次仁', group: '四组', x: 58.6, y: 73.5, photoUrl: null,
+          tags: ['群众'],
+          members: [
+            { name: '多吉次仁', relation: '本人', idCard: '542300198602170111', tag: '群众' },
+            { name: '次仁玉珍', relation: '配偶', idCard: '542300198806300112', tag: '群众' },
+            { name: '朗杰', relation: '儿子', idCard: '542300201405110113', tag: '在校学生' },
+            { name: '米玛', relation: '女儿', idCard: '542300201809230114', tag: '群众' }
+          ]
+        }
+      ],
+      selectedId: 'PZ-006', // Default selected: 央金拉姆
+      searchQuery: '',
+      activeTagFilter: '全部',
+      leftCollapsed: false,
+      calibratingId: null,
+      revealedIds: new Set(),
+      editingHouseId: null,
+      pendingDeleteId: null,
+      activeSettingsTab: 'basic',
+    };
+
+    // Map Pan & Zoom State
+    const mapState = {
+      width: 1400,
+      height: 2100,
+      x: 0,
+      y: 0,
+      scale: 0.9,
+      minScale: 0.4,
+      maxScale: 2.8,
+      isDragging: false,
+      startX: 0,
+      startY: 0,
+      dragMoved: false,
+    };
+
+    // =========================================================================
+    // 2. MAP IMAGE HANDLING & FALLBACK RENDERER
+    // =========================================================================
+    const mapViewport = document.getElementById('mapViewport');
+    const mapWorld = document.getElementById('mapWorld');
+
+    function onMapImageLoad(img) {
+      if (img.naturalWidth && img.naturalHeight) {
+        // Keep aspect ratio consistent with the actual 帕里镇.jpg
+        const baseW = 1400;
+        const baseH = Math.round((img.naturalHeight / img.naturalWidth) * baseW);
+        mapState.width = baseW;
+        mapState.height = baseH;
+        mapWorld.style.width = baseW + 'px';
+        mapWorld.style.height = baseH + 'px';
+      }
+      resetMapView();
+    }
+
+    function onMapImageError() {
+      // If 帕里镇.jpg is not present in the preview directory, draw a stylized fallback map
+      document.getElementById('mapBaseImg').classList.add('hidden');
+      const canvas = document.getElementById('fallbackMapCanvas');
+      canvas.classList.remove('hidden');
+      drawFallbackPaliMap(canvas);
+      resetMapView();
+    }
+
+    function drawFallbackPaliMap(canvas) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.fillStyle = '#afa493';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle highland terrain
+      ctx.fillStyle = '#9f9484';
+      ctx.fillRect(340, 320, 760, 1260);
+
+      // Main vertical S204 highway
+      ctx.strokeStyle = '#e5cf9b';
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.moveTo(810, 0);
+      ctx.bezierCurveTo(820, 620, 1080, 1020, 1095, 1450);
+      ctx.lineTo(1080, H);
+      ctx.stroke();
+
+      // Central town avenue
+      ctx.strokeStyle = '#8e8880';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(745, 360);
+      ctx.lineTo(745, 1780);
+      ctx.stroke();
+
+      // Stylized town building grid
+      let seed = 101;
+      const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+      for (let y = 390; y < 1560; y += 34) {
+        for (let x = 390; x < 1050; x += 36) {
+          if (Math.abs(x - 745) < 26) continue;
+          if (rand() < 0.16) continue;
+          ctx.fillStyle = rand() > 0.7 ? '#b7c2cb' : '#d5cfc5';
+          ctx.fillRect(x, y, 24, 22);
+          ctx.strokeStyle = 'rgba(15,23,42,0.18)';
+          ctx.strokeRect(x, y, 24, 22);
+        }
+      }
+    }
+
+    function applyMapTransform() {
+      mapWorld.style.transform = `translate3d(${mapState.x}px, ${mapState.y}px, 0) scale(${mapState.scale})`;
+      document.getElementById('zoomPercentLabel').textContent = Math.round(mapState.scale * 100) + '%';
+    }
+
+    function resetMapView() {
+      const rect = mapViewport.getBoundingClientRect();
+      const vw = rect.width || window.innerWidth;
+      const vh = rect.height || (window.innerHeight - 60);
+      // Center on the core town cluster (around 50% X, 48% Y)
+      mapState.scale = Math.max(vw / mapState.width, 0.85);
+      mapState.x = vw / 2 - (mapState.width * 0.5) * mapState.scale;
+      mapState.y = vh / 2 - (mapState.height * 0.48) * mapState.scale;
+      applyMapTransform();
+    }
+
+    function zoomMap(factor, centerX = null, centerY = null) {
+      const rect = mapViewport.getBoundingClientRect();
+      const cx = centerX !== null ? centerX - rect.left : rect.width / 2;
+      const cy = centerY !== null ? centerY - rect.top : rect.height / 2;
+
+      const oldScale = mapState.scale;
+      const newScale = Math.min(mapState.maxScale, Math.max(mapState.minScale, oldScale * factor));
+      if (newScale === oldScale) return;
+
+      const ratio = newScale / oldScale;
+      mapState.x = cx - (cx - mapState.x) * ratio;
+      mapState.y = cy - (cy - mapState.y) * ratio;
+      mapState.scale = newScale;
+      applyMapTransform();
+    }
+
+    function panToHousehold(house) {
+      const rect = mapViewport.getBoundingClientRect();
+      const targetX = (house.x / 100) * mapState.width;
+      const targetY = (house.y / 100) * mapState.height;
+      mapState.x = rect.width / 2 - targetX * mapState.scale;
+      mapState.y = rect.height / 2 - targetY * mapState.scale;
+      mapWorld.style.transition = 'transform 0.36s cubic-bezier(0.16, 1, 0.3, 1)';
+      applyMapTransform();
+      setTimeout(() => { mapWorld.style.transition = ''; }, 380);
+    }
+
+    // Mouse Pan & Calibration Click
+    mapViewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      mapState.isDragging = true;
+      mapState.dragMoved = false;
+      mapState.startX = e.clientX - mapState.x;
+      mapState.startY = e.clientY - mapState.y;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!mapState.isDragging) return;
+      const dx = e.clientX - mapState.startX - mapState.x;
+      const dy = e.clientY - mapState.startY - mapState.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) mapState.dragMoved = true;
+      mapState.x = e.clientX - mapState.startX;
+      mapState.y = e.clientY - mapState.startY;
+      applyMapTransform();
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!mapState.isDragging) return;
+      mapState.isDragging = false;
+
+      if (!mapState.dragMoved && appState.calibratingId && e.target.closest('#mapViewport')) {
+        const rect = mapWorld.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * 100;
+        const relY = ((e.clientY - rect.top) / rect.height) * 100;
+        if (relX >= 0 && relX <= 100 && relY >= 0 && relY <= 100) {
+          const h = appState.households.find(item => item.id === appState.calibratingId);
+          if (h) {
+            h.x = Number(relX.toFixed(2));
+            h.y = Number(relY.toFixed(2));
+            showToast(`已更新【${h.owner}】的地图标点位置`, 'success');
+            exitCalibrationMode();
+            renderMarkers();
+            renderRightDrawer();
+          }
+        }
+      }
+    });
+
+    mapViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      zoomMap(factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    // Touch Pan
+    mapViewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        mapState.isDragging = true;
+        mapState.startX = e.touches[0].clientX - mapState.x;
+        mapState.startY = e.touches[0].clientY - mapState.y;
+      }
+    }, { passive: true });
+
+    mapViewport.addEventListener('touchmove', (e) => {
+      if (!mapState.isDragging || e.touches.length !== 1) return;
+      mapState.x = e.touches[0].clientX - mapState.startX;
+      mapState.y = e.touches[0].clientY - mapState.startY;
+      applyMapTransform();
+    }, { passive: true });
+
+    mapViewport.addEventListener('touchend', () => { mapState.isDragging = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && appState.calibratingId) exitCalibrationMode();
+    });
+
+    // =========================================================================
+    // 3. TAG & RENDERING HELPERS
+    // =========================================================================
+    function getTagStyle(tagName) {
+      const found = appState.tags.find(t => t.name === tagName);
+      return TAG_COLOR_MAP[found ? found.color : 'slate'] || TAG_COLOR_MAP.slate;
+    }
+
+    function renderTagBadge(tagName, small = false) {
+      const style = getTagStyle(tagName);
+      const sizeCls = small ? 'text-[11px] px-1.5 py-0.5' : 'text-xs px-2 py-0.5';
+      return `<span class="inline-flex items-center font-medium rounded-md border ${style.badge} ${sizeCls}">${tagName}</span>`;
+    }
+
+    function getFilteredHouseholds() {
+      const q = appState.searchQuery.trim().toLowerCase();
+      return appState.households.filter(h => {
+        const matchesTag = appState.activeTagFilter === '全部' || h.tags.includes(appState.activeTagFilter);
+        if (!matchesTag) return false;
+        if (!q) return true;
+        return h.owner.toLowerCase().includes(q)
+          || h.id.toLowerCase().includes(q)
+          || h.group.toLowerCase().includes(q)
+          || h.tags.some(t => t.toLowerCase().includes(q))
+          || h.members.some(m => m.name.toLowerCase().includes(q) || m.idCard.includes(q));
+      });
+    }
+
+    function renderStats() {
+      const totalHouses = appState.households.length;
+      const totalResidents = appState.households.reduce((sum, h) => sum + h.members.length, 0);
+      document.getElementById('liveStatsText').textContent = `共 ${totalHouses} 户 · 在册 ${totalResidents} 人`;
+      document.getElementById('brandTitle').textContent = appState.systemName;
+      document.getElementById('lockBrandTitle').textContent = appState.systemName;
+      document.getElementById('townNameLabel').textContent = appState.townName;
+    }
+
+    function renderTagFilterBar() {
+      const bar = document.getElementById('tagFilterBar');
+      const chips = ['全部', ...appState.tags.map(t => t.name).filter(n => n !== '群众' && n !== '在校学生')];
+      bar.innerHTML = chips.map(tag => {
+        const active = appState.activeTagFilter === tag;
+        const cls = active
+          ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900';
+        return `<button onclick="setTagFilter('${tag}')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${cls}">${tag}</button>`;
+      }).join('');
+
+      const hasFilter = appState.activeTagFilter !== '全部' || appState.searchQuery.trim() !== '';
+      document.getElementById('resetFilterChip').classList.toggle('hidden', !hasFilter);
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !appState.searchQuery);
+    }
+
+    function renderHouseholdList() {
+      const listEl = document.getElementById('householdList');
+      const filtered = getFilteredHouseholds();
+      document.getElementById('filteredCountLabel').textContent = `显示 ${filtered.length} / ${appState.households.length} 户档案`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-12 text-center">
+            <p class="text-sm font-medium text-slate-600">未找到匹配的房屋档案</p>
+            <button onclick="clearAllFilters()" class="mt-2 text-xs font-medium text-brand-600 hover:underline">清除筛选条件</button>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(h => {
+        const isActive = h.id === appState.selectedId;
+        const cardCls = isActive
+          ? 'bg-brand-50/90 border-brand-500/45 ring-1 ring-brand-500/20 shadow-xs'
+          : 'bg-white/80 border-slate-200/60 hover:bg-white hover:border-slate-300/80';
+        const leftBar = isActive ? '<div class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-brand-600"></div>' : '';
+
+        return `
+          <div onclick="selectHousehold('${h.id}', true)"
+            class="relative p-3 rounded-xl border cursor-pointer transition ${cardCls}">
+            ${leftBar}
+            <div class="flex items-start justify-between gap-2 pl-1">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold ${isActive ? 'text-brand-700' : 'text-slate-900'} truncate">${h.owner}</span>
+                  <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">${h.members.length}人</span>
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5 font-mono">${h.id} · ${h.group}</div>
+              </div>
+              <div class="flex flex-wrap justify-end gap-1 max-w-[125px]">
+                ${h.tags.map(t => renderTagBadge(t, true)).join('')}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderMarkers() {
+      const layer = document.getElementById('markersLayer');
+      const filteredIds = new Set(getFilteredHouseholds().map(h => h.id));
+
+      layer.innerHTML = appState.households.map(h => {
+        const isSelected = h.id === appState.selectedId;
+        const isVisible = filteredIds.has(h.id);
+        const dotColor = getTagStyle(h.tags[0] || '群众').dot;
+        const opacityCls = isVisible ? 'opacity-100' : 'opacity-25';
+        const zIndex = isSelected ? 'z-30' : 'z-10 hover:z-20';
+
+        if (!appState.showMarkerLabels && !isSelected) {
+          return `
+            <div style="left: ${h.x}%; top: ${h.y}%;"
+              title="${h.owner} (${h.id})"
+              class="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all ${opacityCls} ${zIndex}"
+              onclick="event.stopPropagation(); selectHousehold('${h.id}', false)">
+              <div class="w-4 h-4 rounded-full border-2 border-white shadow-marker hover:scale-125 transition" style="background-color: ${dotColor};"></div>
+            </div>`;
+        }
+
+        const pillCls = isSelected
+          ? 'bg-brand-600 text-white border-brand-500 shadow-lg scale-105'
+          : 'bg-white/95 text-slate-800 border-slate-200/90 hover:border-brand-500 shadow-marker';
+        const tailColor = isSelected ? '#0891B2' : '#ffffff';
+
+        return `
+          <div style="left: ${h.x}%; top: ${h.y}%;"
+            class="absolute -translate-x-1/2 -translate-y-full pointer-events-auto cursor-pointer transition-all duration-200 ${opacityCls} ${zIndex}"
+            onclick="event.stopPropagation(); selectHousehold('${h.id}', false)">
+            ${isSelected ? `<span class="marker-pulse absolute left-1/2 top-full w-6 h-6 rounded-full bg-brand-500/50 pointer-events-none"></span>` : ''}
+            <div class="relative flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap transition-transform ${pillCls}">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${isSelected ? '#ffffff' : dotColor};"></span>
+              <span>${h.owner}</span>
+            </div>
+            <div class="w-0 h-0 mx-auto border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[6px]"
+              style="border-top-color: ${tailColor};"></div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderRightDrawer() {
+      const drawer = document.getElementById('rightDrawer');
+      const content = document.getElementById('rightDrawerContent');
+      const house = appState.households.find(h => h.id === appState.selectedId);
+
+      if (!house) {
+        drawer.classList.add('translate-x-[400px]', 'opacity-0', 'pointer-events-none');
+        return;
+      }
+
+      drawer.classList.remove('translate-x-[400px]', 'opacity-0', 'pointer-events-none');
+
+      const avatarColors = [
+        'bg-cyan-100 text-cyan-700',
+        'bg-teal-100 text-teal-700',
+        'bg-indigo-100 text-indigo-700',
+        'bg-amber-100 text-amber-700',
+        'bg-rose-100 text-rose-700',
+      ];
+
+      content.innerHTML = `
+        <!-- Drawer Header -->
+        <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="text-[15px] font-bold text-slate-900">房屋详情</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">户主与家庭成员</p>
+          </div>
+          <button onclick="closeRightDrawer()" title="关闭详情"
+            class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Scrollable Body -->
+        <div class="flex-1 overflow-y-auto thin-scroll p-4 space-y-4">
+          <!-- House Exterior Photo Card (Click to upload local photo) -->
+          <label class="group relative block aspect-video w-full rounded-xl overflow-hidden border border-slate-200/80 bg-slate-100 cursor-pointer">
+            ${house.photoUrl
+              ? `<img src="${house.photoUrl}" alt="房屋外拍照片" class="w-full h-full object-cover" />`
+              : `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-cyan-50/40 to-slate-100 text-slate-400">
+                  <svg class="w-8 h-8 mb-1.5 text-slate-300 group-hover:text-brand-600 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                  <span class="text-xs font-medium text-slate-500">点击上传房屋外拍照片</span>
+                </div>`
+            }
+            <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/25 flex items-center justify-center transition">
+              <span class="opacity-0 group-hover:opacity-100 px-3 py-1.5 rounded-full bg-white/95 text-slate-800 text-xs font-medium shadow-sm transition">更换照片</span>
+            </div>
+            <input type="file" accept="image/*" class="hidden" onchange="handleHousePhotoUpload(event, '${house.id}')" />
+          </label>
+
+          <!-- Homeowner Core Info -->
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-lg font-bold text-slate-900">${house.owner}</h3>
+                <p class="text-xs text-slate-500 mt-0.5 font-mono">${appState.townName}${house.group} · ${house.id}</p>
+              </div>
+              <div class="flex flex-wrap justify-end gap-1">
+                ${house.tags.map(t => renderTagBadge(t)).join('')}
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-3.5 flex items-center gap-2">
+              <button onclick="openHouseModal('edit', '${house.id}')"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 text-xs font-medium transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                编辑房屋
+              </button>
+              <button onclick="startCalibration('${house.id}')"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 text-xs font-medium transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                重新标定
+              </button>
+              <button onclick="openDeleteModal('${house.id}')" title="删除此房屋"
+                class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Family Members Section -->
+          <div class="pt-1 border-t border-slate-200/70">
+            <div class="flex items-center justify-between mb-2.5 pt-2">
+              <span class="text-xs font-semibold text-slate-600">家庭成员 · ${house.members.length} 人</span>
+              <span class="text-[11px] text-slate-400 font-mono">坐标 ${house.x}%, ${house.y}%</span>
+            </div>
+            <div class="space-y-2">
+              ${house.members.map((m, idx) => {
+                const key = `${house.id}-${idx}`;
+                const revealed = appState.revealedIds.has(key);
+                const masked = m.idCard.length >= 10 ? m.idCard.slice(0, 6) + '********' + m.idCard.slice(-2) : m.idCard;
+                return `
+                  <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-8 h-8 rounded-lg ${avatarColors[idx % avatarColors.length]} flex items-center justify-center font-bold text-xs shrink-0">
+                        ${m.name.slice(0, 1)}
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-xs font-semibold text-slate-900 truncate">${m.name}</span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium">${m.relation}</span>
+                        </div>
+                        <div class="flex items-center gap-1 mt-0.5">
+                          <span class="text-[11px] font-mono text-slate-500">${revealed ? m.idCard : masked}</span>
+                          <button onclick="toggleRevealId('${key}')" title="${revealed ? '隐藏号码' : '查看完整号码'}" class="text-slate-400 hover:text-brand-600 p-0.5 transition">
+                            ${revealed
+                              ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+                              : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`
+                            }
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="shrink-0">${renderTagBadge(m.tag, true)}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. INTERACTIVE ACTIONS
+    // =========================================================================
+    function selectHousehold(id, shouldPan = false) {
+      appState.selectedId = id;
+      renderHouseholdList();
+      renderMarkers();
+      renderRightDrawer();
+      if (shouldPan) {
+        const h = appState.households.find(item => item.id === id);
+        if (h) panToHousehold(h);
+      }
+    }
+
+    function closeRightDrawer() {
+      appState.selectedId = null;
+      renderHouseholdList();
+      renderMarkers();
+      renderRightDrawer();
+    }
+
+    function toggleLeftPanel() {
+      appState.leftCollapsed = !appState.leftCollapsed;
+      const panel = document.getElementById('leftPanel');
+      const icon = document.getElementById('leftToggleIcon');
+      panel.style.transform = appState.leftCollapsed ? 'translateX(calc(-100% - 14px))' : 'translateX(0)';
+      icon.style.transform = appState.leftCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+
+    function toggleMarkerLabels() {
+      appState.showMarkerLabels = !appState.showMarkerLabels;
+      const btn = document.getElementById('toggleLabelsBtn');
+      btn.className = appState.showMarkerLabels
+        ? 'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-medium bg-brand-50 text-brand-700 transition'
+        : 'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition';
+      renderMarkers();
+    }
+
+    function setTagFilter(tag) {
+      appState.activeTagFilter = tag;
+      renderTagFilterBar();
+      renderHouseholdList();
+      renderMarkers();
+    }
+
+    function clearAllFilters() {
+      appState.searchQuery = '';
+      appState.activeTagFilter = '全部';
+      document.getElementById('searchInput').value = '';
+      renderTagFilterBar();
+      renderHouseholdList();
+      renderMarkers();
+    }
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      appState.searchQuery = e.target.value;
+      renderTagFilterBar();
+      renderHouseholdList();
+      renderMarkers();
+    });
+
+    function toggleRevealId(key) {
+      if (appState.revealedIds.has(key)) appState.revealedIds.delete(key);
+      else appState.revealedIds.add(key);
+      renderRightDrawer();
+    }
+
+    function handleHousePhotoUpload(e, houseId) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const h = appState.households.find(item => item.id === houseId);
+        if (h) {
+          h.photoUrl = ev.target.result;
+          renderRightDrawer();
+          showToast(`已更新【${h.owner}】的房屋外拍照片`, 'success');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Calibration Mode
+    function toggleTopCalibration() {
+      if (appState.calibratingId) {
+        exitCalibrationMode();
+      } else {
+        const targetId = appState.selectedId || (appState.households[0] && appState.households[0].id);
+        if (!targetId) return showToast('请先新增房屋档案', 'info');
+        startCalibration(targetId);
+      }
+    }
+
+    function startCalibration(id) {
+      const h = appState.households.find(item => item.id === id);
+      if (!h) return;
+      appState.calibratingId = id;
+      document.getElementById('calibrationText').textContent = `标定模式：请在地图上点击【${h.owner}】的新房屋位置`;
+      document.getElementById('calibrationBanner').classList.remove('hidden');
+      mapViewport.classList.add('calibration-cursor');
+
+      const topBtn = document.getElementById('topCalibrateBtn');
+      topBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-brand-600 bg-brand-600 text-white shadow-sm transition';
+      document.getElementById('topCalibrateLabel').textContent = '退出标定';
+    }
+
+    function exitCalibrationMode() {
+      appState.calibratingId = null;
+      document.getElementById('calibrationBanner').classList.add('hidden');
+      mapViewport.classList.remove('calibration-cursor');
+
+      const topBtn = document.getElementById('topCalibrateBtn');
+      topBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-brand-500/50 hover:text-brand-700 transition';
+      document.getElementById('topCalibrateLabel').textContent = '点位标定';
+    }
+
+    // =========================================================================
+    // 5. ADD / EDIT & DELETE HOUSEHOLD MODALS
+    // =========================================================================
+    let formMembers = [];
+    let formSelectedTags = new Set();
+
+    function openHouseModal(mode, id = null) {
+      const modal = document.getElementById('houseModal');
+      const title = document.getElementById('houseModalTitle');
+      const body = document.getElementById('houseModalBody');
+
+      let house;
+      if (mode === 'edit' && id) {
+        house = appState.households.find(h => h.id === id);
+        appState.editingHouseId = id;
+        title.textContent = `编辑房屋档案 · ${house.id}`;
+        formMembers = JSON.parse(JSON.stringify(house.members));
+        formSelectedTags = new Set(house.tags);
+      } else {
+        appState.editingHouseId = null;
+        title.textContent = '新增房屋档案';
+        const nextNum = String(appState.households.length + 1).padStart(3, '0');
+        house = { id: `PZ-${nextNum}`, owner: '', group: '一组' };
+        formMembers = [{ name: '', relation: '本人', idCard: '', tag: '群众' }];
+        formSelectedTags = new Set(['群众']);
+      }
+
+      body.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">户主姓名 *</label>
+            <input id="formOwner" type="text" value="${house.owner}" placeholder="例如：央金拉姆"
+              class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">房屋编号 *</label>
+            <input id="formCode" type="text" value="${house.id}" placeholder="PZ-012"
+              class="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">所属组别</label>
+            <select id="formGroup" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600">
+              ${['一组', '二组', '三组', '四组', '五组'].map(g => `<option value="${g}" ${house.group === g ? 'selected' : ''}>${g}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-2">房屋标签（可多选）</label>
+          <div id="formTagsWrap" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-medium text-slate-600">家庭成员列表</label>
+            <button type="button" onclick="addFormMemberRow()" class="text-xs font-medium text-brand-600 hover:text-brand-700">+ 添加成员</button>
+          </div>
+          <div id="formMembersWrap" class="space-y-2"></div>
+        </div>
+      `;
+
+      renderFormTags();
+      renderFormMembers();
+      modal.classList.remove('hidden');
+    }
+
+    function renderFormTags() {
+      document.getElementById('formTagsWrap').innerHTML = appState.tags.map(t => {
+        const active = formSelectedTags.has(t.name);
+        return `<button type="button" onclick="toggleFormTag('${t.name}')" class="px-2.5 py-1 rounded-lg text-xs font-medium border transition ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${t.name}</button>`;
+      }).join('');
+    }
+
+    function toggleFormTag(name) {
+      if (formSelectedTags.has(name)) formSelectedTags.delete(name);
+      else formSelectedTags.add(name);
+      renderFormTags();
+    }
+
+    function renderFormMembers() {
+      document.getElementById('formMembersWrap').innerHTML = formMembers.map((m, idx) => `
+        <div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+          <input type="text" value="${m.name}" placeholder="姓名" oninput="formMembers[${idx}].name = this.value" class="col-span-3 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600" />
+          <input type="text" value="${m.relation}" placeholder="关系" oninput="formMembers[${idx}].relation = this.value" class="col-span-2 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600" />
+          <input type="text" value="${m.idCard}" placeholder="身份证号" oninput="formMembers[${idx}].idCard = this.value" class="col-span-4 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600" />
+          <select onchange="formMembers[${idx}].tag = this.value" class="col-span-2 px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600">
+            ${appState.tags.map(t => `<option value="${t.name}" ${m.tag === t.name ? 'selected' : ''}>${t.name}</option>`).join('')}
+          </select>
+          <button type="button" onclick="removeFormMemberRow(${idx})" class="col-span-1 flex justify-center text-slate-400 hover:text-rose-500">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>`).join('');
+    }
+
+    function addFormMemberRow() {
+      formMembers.push({ name: '', relation: '成员', idCard: '', tag: '群众' });
+      renderFormMembers();
+    }
+
+    function removeFormMemberRow(idx) {
+      if (formMembers.length <= 1) return showToast('至少保留一位家庭成员', 'info');
+      formMembers.splice(idx, 1);
+      renderFormMembers();
+    }
+
+    function saveHouseForm() {
+      const owner = document.getElementById('formOwner').value.trim();
+      const code = document.getElementById('formCode').value.trim();
+      const group = document.getElementById('formGroup').value;
+      if (!owner || !code) return showToast('请填写户主姓名和房屋编号', 'error');
+
+      const cleanMembers = formMembers.filter(m => m.name.trim()).map(m => ({
+        name: m.name.trim(),
+        relation: m.relation.trim() || '成员',
+        idCard: m.idCard.trim() || '542300199001010000',
+        tag: m.tag || '群众'
+      }));
+      if (cleanMembers.length === 0) cleanMembers.push({ name: owner, relation: '本人', idCard: '542300199001010000', tag: '群众' });
+      const tagsArr = formSelectedTags.size > 0 ? Array.from(formSelectedTags) : ['群众'];
+
+      if (appState.editingHouseId) {
+        const h = appState.households.find(item => item.id === appState.editingHouseId);
+        if (h) {
+          Object.assign(h, { id: code, owner, group, tags: tagsArr, members: cleanMembers });
+          appState.selectedId = h.id;
+        }
+        showToast(`已更新【${owner}】的房屋档案`, 'success');
+      } else {
+        const newHouse = {
+          id: code, owner, group, photoUrl: null,
+          x: Number((36 + Math.random() * 28).toFixed(2)),
+          y: Number((32 + Math.random() * 34).toFixed(2)),
+          tags: tagsArr, members: cleanMembers
+        };
+        appState.households.unshift(newHouse);
+        appState.selectedId = newHouse.id;
+        showToast(`已新增房屋【${owner}】`, 'success');
+      }
+
+      closeHouseModal();
+      renderAll();
+    }
+
+    function closeHouseModal() { document.getElementById('houseModal').classList.add('hidden'); }
+
+    function openDeleteModal(id) {
+      const h = appState.households.find(item => item.id === id);
+      if (!h) return;
+      appState.pendingDeleteId = id;
+      document.getElementById('deleteConfirmDesc').textContent = `即将删除【${h.owner} (${h.id})】及其 ${h.members.length} 位家庭成员信息，此操作不可撤销。`;
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      appState.pendingDeleteId = null;
+      document.getElementById('deleteConfirmModal').classList.add('hidden');
+    }
+
+    function confirmDeleteHouse() {
+      if (!appState.pendingDeleteId) return;
+      const idx = appState.households.findIndex(h => h.id === appState.pendingDeleteId);
+      if (idx !== -1) {
+        const removed = appState.households.splice(idx, 1)[0];
+        if (appState.selectedId === removed.id) appState.selectedId = null;
+        showToast(`已删除房屋档案【${removed.owner}】`, 'info');
+      }
+      closeDeleteModal();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. SYSTEM CONFIGURATION MODAL (5 TABS)
+    // =========================================================================
+    const SETTINGS_TABS = [
+      { id: 'basic', label: '基本信息管理', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
+      { id: 'tags', label: '标签管理', icon: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>' },
+      { id: 'backup', label: '数据备份', icon: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>' },
+      { id: 'lock', label: '锁屏密码', icon: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
+      { id: 'version', label: '版本信息', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>' },
+    ];
+
+    function openSettingsModal(tabId = 'basic') {
+      appState.activeSettingsTab = tabId;
+      document.getElementById('settingsModal').classList.remove('hidden');
+      renderSettingsModal();
+    }
+
+    function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+    function renderSettingsModal() {
+      const nav = document.getElementById('settingsNav');
+      const titleEl = document.getElementById('settingsPaneTitle');
+      const body = document.getElementById('settingsPaneBody');
+
+      nav.innerHTML = SETTINGS_TABS.map(t => {
+        const active = t.id === appState.activeSettingsTab;
+        return `
+          <button onclick="openSettingsModal('${t.id}')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs transition ${active ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 font-medium'}">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>
+            <span>${t.label}</span>
+          </button>`;
+      }).join('');
+
+      const currentTab = SETTINGS_TABS.find(t => t.id === appState.activeSettingsTab);
+      titleEl.textContent = currentTab ? currentTab.label : '系统配置';
+
+      if (appState.activeSettingsTab === 'basic') {
+        body.innerHTML = `
+          <div class="space-y-6 max-w-md">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">系统名称</label>
+              <input id="settingSysName" type="text" value="${appState.systemName}"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">系统 Logo</label>
+              <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium cursor-pointer transition">
+                选择 Logo 图片
+                <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+              </label>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">本地实景地图底图</label>
+              <div class="flex items-center gap-2.5">
+                <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200/70 text-xs font-medium cursor-pointer transition">
+                  上传 / 更换底图
+                  <input type="file" accept="image/*" class="hidden" onchange="handleMapUpload(event)" />
+                </label>
+                <button onclick="restoreDefaultMap()" class="px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition">恢复默认(帕里镇.jpg)</button>
+              </div>
+            </div>
+            <div class="pt-1">
+              <button onclick="saveBasicSettings()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm transition">保存基本配置</button>
+            </div>
+          </div>`;
+      } else if (appState.activeSettingsTab === 'tags') {
+        body.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <input id="newTagName" type="text" placeholder="输入新标签名称..." class="flex-1 min-w-[140px] px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600" />
+              <select id="newTagColor" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-brand-600">
+                ${Object.entries(TAG_COLOR_MAP).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}
+              </select>
+              <button onclick="addCustomTag()" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium transition">添加标签</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${appState.tags.map((t, idx) => `
+                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200/80">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${TAG_COLOR_MAP[t.color].dot};"></span>
+                    ${renderTagBadge(t.name)}
+                  </div>
+                  <button onclick="deleteCustomTag(${idx})" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      } else if (appState.activeSettingsTab === 'backup') {
+        body.innerHTML = `
+          <div class="space-y-4 max-w-md">
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="text-xs text-slate-500">最近一次本地备份</div>
+              <div class="text-sm font-semibold text-slate-800 mt-1 font-mono">${appState.lastBackupTime}</div>
+              <div class="text-xs text-slate-500 mt-2">当前共 ${appState.households.length} 户房屋档案与坐标数据。</div>
+            </div>
+            <div class="flex items-center gap-3">
+              <button onclick="exportBackupJson()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium shadow-sm transition">一键导出 JSON 备份</button>
+              <button onclick="closeSettingsModal(); openImportModal();" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition">从本地 JSON 恢复</button>
+            </div>
+          </div>`;
+      } else if (appState.activeSettingsTab === 'lock') {
+        body.innerHTML = `
+          <div class="space-y-4 max-w-sm">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">新锁屏密码</label>
+              <input id="newLockPwd" type="password" placeholder="请输入 4-16 位新密码" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">确认新密码</label>
+              <input id="confirmLockPwd" type="password" placeholder="请再次输入新密码" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-600" />
+            </div>
+            <button onclick="updateLockPassword()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm transition">更新锁屏密码</button>
+          </div>`;
+      } else if (appState.activeSettingsTab === 'version') {
+        body.innerHTML = `
+          <div class="max-w-md rounded-2xl border border-slate-200/80 bg-slate-50/70 overflow-hidden">
+            <div class="px-5 py-4 bg-white border-b border-slate-200/70 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-900">${appState.systemName}</div>
+                <div class="text-xs text-slate-500 mt-0.5">居民与房屋实景信息管理系统</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200/70">已授权</span>
+            </div>
+            <div class="divide-y divide-slate-200/70 text-sm">
+              <div class="flex items-center justify-between px-5 py-3"><span class="text-slate-500">软件版本</span><span class="font-mono font-medium text-slate-800">1.0.3</span></div>
+              <div class="flex items-center justify-between px-5 py-3"><span class="text-slate-500">客户名称</span><span class="font-medium text-slate-800">帕里镇</span></div>
+              <div class="flex items-center justify-between px-5 py-3"><span class="text-slate-500">授权版本</span><span class="font-medium text-slate-800">标准版</span></div>
+              <div class="flex items-center justify-between px-5 py-3"><span class="text-slate-500">有效期</span><span class="font-mono font-medium text-slate-800">2027-11-30</span></div>
+              <div class="flex items-center justify-between px-5 py-3">
+                <span class="text-slate-500">本机机器码</span>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-medium text-slate-700 bg-white px-2 py-1 rounded-md border border-slate-200">3CE7-2EC0-94D6-F10D</span>
+                  <button onclick="copyMachineCode()" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-medium transition">复制</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    function saveBasicSettings() {
+      const name = document.getElementById('settingSysName').value.trim();
+      if (name) {
+        appState.systemName = name;
+        renderStats();
+        showToast('系统名称已更新', 'success');
+      }
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('brandLogoBox').innerHTML = `<img src="${ev.target.result}" class="w-full h-full object-cover" />`;
+        showToast('系统 Logo 已更新', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleMapUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = document.getElementById('mapBaseImg');
+        img.classList.remove('hidden');
+        document.getElementById('fallbackMapCanvas').classList.add('hidden');
+        img.src = ev.target.result;
+        showToast('自定义地图底图已替换生效', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function restoreDefaultMap() {
+      const img = document.getElementById('mapBaseImg');
+      img.classList.remove('hidden');
+      document.getElementById('fallbackMapCanvas').classList.add('hidden');
+      img.src = '帕里镇.jpg';
+      showToast('已恢复默认实景底图（帕里镇.jpg）', 'info');
+    }
+
+    function addCustomTag() {
+      const name = document.getElementById('newTagName').value.trim();
+      const color = document.getElementById('newTagColor').value;
+      if (!name) return;
+      if (appState.tags.some(t => t.name === name)) return showToast('该标签已存在', 'error');
+      appState.tags.push({ name, color });
+      renderSettingsModal();
+      renderTagFilterBar();
+      showToast(`已添加标签【${name}】`, 'success');
+    }
+
+    function deleteCustomTag(idx) {
+      const removed = appState.tags.splice(idx, 1)[0];
+      renderSettingsModal();
+      renderTagFilterBar();
+      showToast(`已删除标签【${removed.name}】`, 'info');
+    }
+
+    function updateLockPassword() {
+      const p1 = document.getElementById('newLockPwd').value.trim();
+      const p2 = document.getElementById('confirmLockPwd').value.trim();
+      if (p1.length < 4) return showToast('密码长度至少为 4 位', 'error');
+      if (p1 !== p2) return showToast('两次输入的密码不一致', 'error');
+      appState.lockPassword = p1;
+      showToast('锁屏密码已更新', 'success');
+    }
+
+    function copyMachineCode() {
+      const ta = document.createElement('textarea');
+      ta.value = '3CE7-2EC0-94D6-F10D';
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('机器码已复制到剪贴板', 'success');
+      } catch {
+        showToast('复制失败，请手动复制', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 7. IMPORT / EXPORT, LOCK SCREEN & TOAST
+    // =========================================================================
+    function openImportModal() { document.getElementById('importModal').classList.remove('hidden'); }
+    function closeImportModal() { document.getElementById('importModal').classList.add('hidden'); }
+
+    function exportBackupJson() {
+      const payload = { systemName: appState.systemName, townName: appState.townName, exportedAt: new Date().toISOString(), households: appState.households, tags: appState.tags };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `边镇安居_${appState.townName}_备份.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('数据备份已导出为 JSON 文件', 'success');
+    }
+
+    function handleImportJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data.households)) {
+            appState.households = data.households;
+            if (Array.isArray(data.tags)) appState.tags = data.tags;
+            appState.selectedId = appState.households[0] ? appState.households[0].id : null;
+            renderAll();
+            closeImportModal();
+            showToast(`成功导入 ${data.households.length} 户房屋档案`, 'success');
+          } else {
+            showToast('JSON 格式不正确', 'error');
+          }
+        } catch {
+          showToast('JSON 解析失败', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function updateLockClock() {
+      const now = new Date();
+      document.getElementById('lockClock').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      document.getElementById('lockDate').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+    }
+
+    function lockScreen() {
+      updateLockClock();
+      document.getElementById('lockPasswordInput').value = '';
+      document.getElementById('lockErrorMsg').classList.add('hidden');
+      document.getElementById('lockScreenOverlay').classList.remove('hidden');
+      setTimeout(() => document.getElementById('lockPasswordInput').focus(), 100);
+    }
+
+    function unlockScreen() {
+      const val = document.getElementById('lockPasswordInput').value;
+      if (val === appState.lockPassword || val === '') {
+        document.getElementById('lockScreenOverlay').classList.add('hidden');
+        showToast('系统已解锁', 'info');
+      } else {
+        document.getElementById('lockErrorMsg').classList.remove('hidden');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-slate-900/92 text-white border-teal-500/40',
+        error: 'bg-rose-600 text-white border-rose-400/40',
+        info: 'bg-slate-900/90 text-white border-white/15',
+      };
+      const dot = { success: 'bg-teal-400', error: 'bg-white', info: 'bg-cyan-400' };
+      container.innerHTML = `
+        <div class="toast-animate inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full shadow-glass-lg backdrop-blur-md border text-xs font-medium ${colors[type] || colors.info}">
+          <span class="w-2 h-2 rounded-full ${dot[type] || dot.info}"></span>
+          <span>${message}</span>
+        </div>`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
+    }
+
+    function renderAll() {
+      renderStats();
+      renderTagFilterBar();
+      renderHouseholdList();
+      renderMarkers();
+      renderRightDrawer();
+    }
+
+    window.onload = () => {
+      renderAll();
+      resetMapView();
+    };
+  </script>
+</body>
+</html>

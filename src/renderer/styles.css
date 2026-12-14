@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #F8FAFC;
+  color: #0F172A;
+  user-select: none;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0.82;
+  }
+  65% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.6);
+    opacity: 0;
+  }
+}
+
+.marker-pulse {
+  animation: pulseRing 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+}
+
+.marker-pulse-delay {
+  animation: pulseRing 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1.4s infinite;
+}
+
+/* 地图房主标签与广播效果放大上限补偿，避免高倍缩放时无限放大 */
+.marker-label-wrap {
+  transform: translateX(-50%) scale(var(--marker-label-scale, 1));
+  transform-origin: center bottom;
+}
+
+.marker-dot-wrap {
+  transform: translate(-50%, -50%) scale(var(--marker-label-scale, 1));
+  transform-origin: center center;
+}
+
+.marker-pulse-wrap {
+  transform: scale(var(--marker-pulse-scale, 1));
+  transform-origin: 0 0;
+}
+
+.calibration-cursor {
+  cursor: crosshair !important;
+}
+
+.panel-transition {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+}
+
+@keyframes toastIn {
+  from { transform: translate(-50%, -12px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+.toast-animate {
+  animation: toastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
